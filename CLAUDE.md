@@ -152,7 +152,7 @@ engine on whichever locale it finished on, and without the reset the "untranslat
 one. The blacklist each render passes to the copy step is a **local copy**: the output directory's own name is added
 to it as a recursion guard, and mutating the shared list would leak locale names into every later render.
 
-Template functions available to pages: `include` (recursive parse, resolved relative to the global `UBT::rootDir`),
+Template functions available to pages: `include` (recursive parse, resolved relative to the global `UBT::rootDir`; it renders in a child scope of the caller — `UTTE::Generator gen(generator)` — so an included page sees the site's globals and the iterators of any `for` loop it is included from),
 `_` (gettext-style lookup) and `ui18n_push_global_variable`. The i18n engine pointer is smuggled through the generator
 registry as the `ui18n_internal_ctx` pseudo-function (see `getUI18NContext`).
 

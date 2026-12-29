@@ -99,6 +99,10 @@ static const char* parseStatusToString(const UTTE::ParseResultStatus status) noe
         return "an invalid value was given to a function";
     case UTTE_PARSE_STATUS_INVALID_TYPE:
         return "a value of the wrong type was given to a function";
+    case UTTE_PARSE_STATUS_UNKNOWN_FUNCTION:
+        return "an expression named a function or variable that does not exist";
+    case UTTE_PARSE_STATUS_DEPTH_EXCEEDED:
+        return "expressions were nested too deeply";
     default:
         return "unknown error";
     }

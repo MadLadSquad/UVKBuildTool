@@ -12,9 +12,10 @@ UTTE::Variable UBT::funcInclude(std::vector<UTTE::Variable>& args, UTTE::Generat
 
     UTTE::Variable result{};
 
-    // The include function does recursive parsing of files
-    UTTE::Generator gen{};
-    gen.getFunctionsRegistry() = generator->getFunctionsRegistry();
+    // The include function does recursive parsing of files. A child scope of the caller resolves every name through
+    // the caller's scope chain, so an included page sees the site's globals *and* the iterators of any for loop the
+    // include sits in, without copying the whole registry for every include
+    UTTE::Generator gen(generator);
     for (size_t i = 1; i < args.size(); i++)
     {
         const auto included = (rootDir/args[i].value).string();
@@ -33,25 +34,19 @@ UTTE::Variable UBT::funcInclude(std::vector<UTTE::Variable>& args, UTTE::Generat
 
 UI18N::TranslationEngine* getUI18NContext(UTTE::Generator* generator) noexcept
 {
-    UI18N::TranslationEngine* engine = nullptr;
-    for (auto& a : generator->getFunctionsRegistry())
-    {
-        if (a.name == "ui18n_internal_ctx")
-        {
-            std::vector<UTTE::Variable> tmp = { { .value = "ui18n_internal_ctx" } };
-            const auto address = a.function(tmp, generator).value;
+    const auto* function = generator->findFunction("ui18n_internal_ctx");
+    if (function == nullptr || !function->function)
+        return nullptr;
 
-            // std::from_chars instead of std::stoll: the value round-trips a std::uintptr_t, which a signed
-            // conversion would throw on above INT64_MAX - out of a call chain that is entirely noexcept
-            std::uintptr_t pointer = 0;
-            if (std::from_chars(address.data(), address.data() + address.size(), pointer).ec != std::errc{})
-                break;
+    std::vector<UTTE::Variable> tmp = { { .value = "ui18n_internal_ctx" } };
+    const auto address = function->function(tmp, generator).value;
 
-            engine = reinterpret_cast<UI18N::TranslationEngine*>(pointer);
-            break;
-        }
-    }
-    return engine;
+    // std::from_chars instead of std::stoll: the value round-trips a std::uintptr_t, which a signed conversion would
+    // throw on above INT64_MAX - out of a call chain that is entirely noexcept
+    std::uintptr_t pointer = 0;
+    if (std::from_chars(address.data(), address.data() + address.size(), pointer).ec != std::errc{})
+        return nullptr;
+    return reinterpret_cast<UI18N::TranslationEngine*>(pointer);
 }
 
 UTTE::Variable UBT::funcGettext(std::vector<UTTE::Variable>& args, UTTE::Generator* generator) noexcept
@@ -71,12 +66,16 @@ UTTE::Variable UBT::funcGettext(std::vector<UTTE::Variable>& args, UTTE::Generat
     {
         if (args[i].type == UTTE_VARIABLE_TYPE_HINT_ARRAY)
         {
-            auto* tmp = UTTE::CoreFuncs::getArray(args[i]);
+            const auto* tmp = UTTE::CoreFuncs::getArray(args[i]);
+            if (tmp == nullptr)
+                return UTTE_ERROR(UTTE_PARSE_STATUS_INVALID_VALUE);
             positionalArgs.insert(positionalArgs.end(), tmp->begin(), tmp->end());
         }
         else if (args[i].type == UTTE_VARIABLE_TYPE_HINT_MAP)
         {
-            auto* tmp = UTTE::CoreFuncs::getMap(args[i]);
+            const auto* tmp = UTTE::CoreFuncs::getMap(args[i]);
+            if (tmp == nullptr)
+                return UTTE_ERROR(UTTE_PARSE_STATUS_INVALID_VALUE);
             mapArgs.insert(tmp->begin(), tmp->end());
         }
         else
